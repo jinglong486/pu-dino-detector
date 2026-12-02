@@ -1,0 +1,52 @@
+# TEM DINO Detector config
+model:
+  name: "facebook/dinov2-large"   # ViT-L/14, 1024-d. Use facebook/dinov2-base for fast prototyping
+  input_size: 518                  # DINO native input, patch 14 -> 37x37 grid
+  device: "cuda"                   # or "cpu" / "mps"
+  batch_size: 8
+
+data:
+  pairs_csv: "data/pairs.csv"
+  low_mag_dir: "data/low_mag"
+  high_mag_dir: "data/high_mag"
+  # If x_px/y_px missing, set to null and use discovery mode (no hold-out eval)
+  holdout_frac: 0.2
+  seed: 0
+
+scale:
+  # high_mag_mag / low_mag_mag, e.g. 20000 / 500 = 40
+  # Used to downsample high-mag to low-mag appearance before DINO.
+  # Override per-row if pairs.csv has mag columns.
+  mag_ratio: 40.0
+  low_mag_pixel_size_nm: 12.5
+
+prototypes:
+  n_clusters: 8
+  n_background_prototypes: 512
+  background_min_distance_px: 100  # background patches must be this far from any positive
+  use_faiss: true
+
+detection:
+  tile_overlap: 0.5
+  top_k: 20
+  nms_min_distance_px: 30
+  score_threshold: 0.0  # sim(pos) - sim(bg), tune on hold-out
+
+probe:
+  hidden_dim: 256
+  epochs: 20
+  lr: 0.001
+  hard_negative_rounds: 2
+
+tfs:
+  # For pixel -> stage conversion. Fill from your map acquisition log.
+  map_center_stage_x_um: 0.0
+  map_center_stage_y_um: 0.0
+  # Note: TFS stage Y is often inverted vs image Y. Set y_flip: true if needed.
+  y_flip: true
+
+outputs:
+  dir: "outputs"
+  save_heatmaps: true
+  save_feature_cache: true
+  cache_dir: "outputs/cache"

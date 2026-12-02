@@ -1,0 +1,18 @@
+torch>=2.2
+torchvision
+transformers>=4.38
+timm>=0.9
+numpy
+scipy
+scikit-learn
+scikit-image
+Pillow
+tifffile
+pandas
+pyyaml
+faiss-cpu
+matplotlib
+tqdm
+# Optional, TFS only:
+# autoscript-sdb-microscope-client
+# hyperspy  # for .dm4 / .ser conversion

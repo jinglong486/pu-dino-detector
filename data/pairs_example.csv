@@ -1,0 +1,4 @@
+low_mag_id,low_mag_path,high_mag_path,x_px,y_px,low_mag_pixel_size_nm,low_mag_mag,high_mag_mag
+map001,data/low_mag/map001.tif,data/high_mag/map001_a.tif,1234,876,12.5,500,20000
+map001,data/low_mag/map001.tif,data/high_mag/map001_b.tif,2100,1500,12.5,500,20000
+map002,data/low_mag/map002.tif,data/high_mag/map002_a.tif,980,1120,12.5,500,20000
