@@ -63,6 +63,11 @@ src/
   evaluate.py          # recall@K on held-out high-mag spots (no labels needed)
   export.py            # detections -> CSV (x_px, y_px, score, cluster)
   finetune_dino.py     # LoRA DINO fine-tune stub for 10k+ unlabeled
+synthesis/
+  tem_low_mag_synthesis_pipeline.py  # generate low-mag maps from high-mag
+  tem_unet_harmonizer.py             # self-supervised harmonizer (optional)
+  tem_high_mag_to_low_mag_detection_strategy.md
+  README.md
 run_baseline.py
 run_probe.py
 config.yaml
