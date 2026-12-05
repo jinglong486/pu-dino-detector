@@ -13,6 +13,4 @@ pyyaml
 faiss-cpu
 matplotlib
 tqdm
-# Optional, TFS only:
-# autoscript-sdb-microscope-client
 # hyperspy  # for .dm4 / .ser conversion

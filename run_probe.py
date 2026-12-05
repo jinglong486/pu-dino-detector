@@ -18,7 +18,7 @@ from src.dino import DinoExtractor, load_or_extract_dense
 from src.train_probe import extract_patch_dataset, train_probe, probe_score_map
 from src.detect import find_peaks, attach_cluster
 from src.evaluate import evaluate_all
-from src.tfs_export import detections_to_csv
+from src.export import detections_to_csv
 
 
 def main():
@@ -68,11 +68,7 @@ def main():
                           min_distance_px=cfg["detection"]["nms_min_distance_px"],
                           threshold=0.0)
         hold_pts = [(int(r.x_px), int(r.y_px)) for r in holdout_pairs[holdout_pairs.low_mag_id == map_id].itertuples()]
-        h, w = gray.shape
-        px_size = float(group.iloc[0].get("low_mag_pixel_size_nm", cfg["scale"]["low_mag_pixel_size_nm"]))
-        detections_to_csv(dets, out_dir / f"probe_detections_{map_id}.csv", h, w, px_size,
-                          cfg["tfs"]["map_center_stage_x_um"], cfg["tfs"]["map_center_stage_y_um"],
-                          y_flip=cfg["tfs"].get("y_flip", True))
+        detections_to_csv(dets, out_dir / f"probe_detections_{map_id}.csv")
         if hold_pts:
             results[map_id] = (dets, hold_pts)
     evaluate_all(results)

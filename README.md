@@ -3,9 +3,11 @@
 One model for *various* features, no manual bounding boxes.
 Uses natural weak labels: wherever a high-mag image was taken, that spot in the low-mag map was interesting.
 
-This is Positive-Unlabeled (PU) learning: high-mag selections are reliable positives, but unselected areas are *unlabeled*, not confirmed background — so unselected real features are never learned as background.
+This is Positive-Unlabeled (PU) learning on real paired data: high-mag selections are reliable positives, but unselected areas are *unlabeled*, not confirmed background — so unselected real features are never learned as background.
 
-**Public data only.** This repo is built and evaluated on public data, so it can be cloned and run anywhere. No proprietary or company data is included.
+If low-mag maps are synthesized from high-mag images with known paste locations and known clean backgrounds, that path is no longer PU. It is fully supervised: positives and background are both known by construction. PU applies to real data; synthetic training is supervised, with PU-aware evaluation (recall@K) still used on real maps.
+
+**Public data only.** This repo is built and evaluated on public data, so it can be cloned and run anywhere. No proprietary or company data is included. Public data is pilot / testing only, to prove the concept and workflow. Its background does not need to match production.
 
 ## Public data
 
@@ -13,7 +15,7 @@ This is Positive-Unlabeled (PU) learning: high-mag selections are reliable posit
 - **Second — TEM virus dataset** (Matuszewski & Sintorn 2021): true TEM images of 9 virus types. https://zenodo.org/records/7025602
 - **Unlabeled pools — Warwick TEM** (17,266 experimental TEM images, CC BY, https://github.com/Jeffrey-Ede/datasets) and **CEM500K** (500k cellular EM images, CC0, EMPIAR-10592).
 
-**Low-mag is simulated honestly:** high-res public images are downsampled to simulate low-mag views. That simulation is stated here, not presented as real low-mag/high-mag pairs.
+**Low-mag is simulated honestly:** high-res public images are downsampled to simulate low-mag views. That simulation is stated here, not presented as real low-mag/high-mag pairs. In the synthetic path, low-mag maps are built from downsampled high-mag features pasted onto generated backgrounds, with known locations, so training labels are known.
 
 ## Idea in 30 seconds
 
@@ -29,7 +31,7 @@ low-mag map (e.g. 500x)  +  high-mag images taken from it (e.g. 20kx)
                       |
               heatmap = sim(pos) - sim(bg)
                       |
-              peaks -> (x, y) -> stage coords -> Autoscript
+              peaks -> (x, y, score) in low-mag pixel coordinates
 ```
 
 * **No per-feature YOLO.** One "interestingness" score. Feature *type* comes free from clustering the high-mag prototypes (cluster 0, 1, 2...).
@@ -43,7 +45,7 @@ You have enough data that frozen DINO is only Step 1:
 1. **Step 1 — frozen DINO baseline (1-2 days):** `run_baseline.py`. Prototype matching only. If recall@20 on held-out high-mag spots is >50%, ship this.
 2. **Step 2 — probe (week 1):** `run_probe.py`. Train a tiny MLP on frozen DINO patch embeddings. Positives = patches inside high-mag boxes, negatives = random + hard negatives (grid bars, holes, ice). Retrains in minutes.
 3. **Step 3 — domain adaptation (week 2-3, now feasible):** fine-tune DINOv2 last 2 blocks with LoRA on 10k unlabeled TEM crops using DINO self-distillation or MAE. Only do this if Step 1/2 fires on contamination / carbon edges instead of real features. See `src/finetune_dino.py` stub.
-4. **Step 4 — active learning loop:** every new high-mag you acquire becomes a new prototype automatically. Export detections, acquire, re-run.
+4. **Step 4 — active learning loop:** every new high-mag you add becomes a new prototype automatically. Export detections as CSV, re-run.
 
 ## Folder layout
 
@@ -59,7 +61,7 @@ src/
   detect.py            # heatmap + NMS -> detections
   train_probe.py       # weak-supervised MLP probe
   evaluate.py          # recall@K on held-out high-mag spots (no labels needed)
-  tfs_export.py        # pixel -> stage coords, CSV + Autoscript stub
+  export.py            # detections -> CSV (x_px, y_px, score, cluster)
   finetune_dino.py     # LoRA DINO fine-tune stub for 10k+ unlabeled
 run_baseline.py
 run_probe.py
@@ -75,7 +77,7 @@ map001,data/low_mag/map001.tif,data/high_mag/map001_a.tif,1234,876,12.5,500,2000
 map001,data/low_mag/map001.tif,data/high_mag/map001_b.tif,2100,1500,12.5,500,20000
 ```
 
-* `x_px, y_px`: center of the high-mag acquisition *in low-mag pixel coordinates*. Get this from TFS stage position + magnification, or from SerialEM / Autoscript logs. If you only have stage coordinates, use `src/tfs_export.py: stage_to_pixel()` to convert.
+* `x_px, y_px`: center of the high-mag acquisition *in low-mag pixel coordinates*, from the paired acquisition log or from synthesis (known paste location).
 * If you don't have coordinates yet for old data, you can still run Step 1 in "discovery" mode: cluster high-mag prototypes and match them, then manually verify top hits. Coordinates just make evaluation honest.
 
 TEM files: convert .dm4 / .ser to 16-bit .tif first (e.g. with HyperSpy / DigitalMicrograph export). Keep original bit depth, do not JPEG.
@@ -93,19 +95,9 @@ python run_baseline.py --config config.yaml --max_maps 50 --split holdout  # 80%
 python run_probe.py --config config.yaml
 ```
 
-## TFS / Autoscript integration
+## Outputs
 
-`src/tfs_export.py`:
-* `pixel_to_stage(x_px, y_px, ...)` -> stage X/Y in microns, using low-mag pixel size and map center stage position.
-* `detections_to_csv()` -> CSV you can feed to your acquisition script.
-* `TFSController` stub using `autoscript_sdb_microscope_client`:
-  ```python
-  from src.tfs_export import TFSController
-  scope = TFSController(ip="192.168.1.10")
-  scope.move_to_stage(x_um, y_um)
-  scope.acquire_image(magnification=20000, filename="auto_001.tif")
-  ```
-  Adapt `microscope.specimen.stage` / beam calls to your TFS software version. The stub is marked clearly where to edit. Never run stage moves blind — test with a dummy map first.
+Detections are written as CSV with `x_px, y_px, score, cluster`, in low-mag pixel coordinates. See `src/export.py: detections_to_csv()`.
 
 ## Key hyperparameters (config.yaml)
 

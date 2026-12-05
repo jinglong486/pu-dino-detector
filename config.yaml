@@ -38,13 +38,6 @@ probe:
   lr: 0.001
   hard_negative_rounds: 2
 
-tfs:
-  # For pixel -> stage conversion. Fill from your map acquisition log.
-  map_center_stage_x_um: 0.0
-  map_center_stage_y_um: 0.0
-  # Note: TFS stage Y is often inverted vs image Y. Set y_flip: true if needed.
-  y_flip: true
-
 outputs:
   dir: "outputs"
   save_heatmaps: true

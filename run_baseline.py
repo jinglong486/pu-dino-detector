@@ -18,7 +18,7 @@ from src.dino import DinoExtractor, load_or_extract_dense
 from src.prototypes import build_prototype_bank, sample_background_patches, score_map
 from src.detect import find_peaks, attach_cluster, upsample_score
 from src.evaluate import evaluate_all
-from src.tfs_export import detections_to_csv
+from src.export import detections_to_csv
 
 
 def main():
@@ -91,10 +91,7 @@ def main():
 
         # save
         h, w = gray.shape
-        px_size = float(group.iloc[0].get("low_mag_pixel_size_nm", cfg["scale"]["low_mag_pixel_size_nm"]))
-        detections_to_csv(dets, out_dir / f"detections_{map_id}.csv", h, w, px_size,
-                          cfg["tfs"]["map_center_stage_x_um"], cfg["tfs"]["map_center_stage_y_um"],
-                          y_flip=cfg["tfs"].get("y_flip", True))
+        detections_to_csv(dets, out_dir / f"detections_{map_id}.csv")
         if cfg["outputs"].get("save_heatmaps"):
             import matplotlib
             matplotlib.use("Agg")
