@@ -21,6 +21,21 @@ from src.evaluate import evaluate_all
 from src.export import detections_to_csv
 
 
+def _safe_points(df):
+    """Return [(x_px, y_px)] skipping missing/NaN coordinates.
+
+    Discovery mode (no x_px/y_px columns, or NaN rows) returns [].
+    """
+    if "x_px" not in df.columns or "y_px" not in df.columns:
+        return []
+    pts = []
+    for x, y in zip(df["x_px"], df["y_px"]):
+        if pd.isna(x) or pd.isna(y):
+            continue
+        pts.append((int(x), int(y)))
+    return pts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
@@ -70,15 +85,17 @@ def main():
 
     # --- Detect per map ---
     results = {}
+    n_processed = 0
     for map_id, group in pairs.groupby("low_mag_id"):
-        if len(results) >= args.max_maps:
+        if n_processed >= args.max_maps:
             break
+        n_processed += 1
         low_path = group.iloc[0]["low_mag_path"]
         print(f"\n[detect] {map_id}: {low_path}")
         feat_map, gray = load_or_extract_dense(extractor, low_path, cache_dir)
 
-        train_pts = [(int(r.x_px), int(r.y_px)) for r in train_pairs[train_pairs.low_mag_id == map_id].itertuples()]
-        hold_pts = [(int(r.x_px), int(r.y_px)) for r in holdout_pairs[holdout_pairs.low_mag_id == map_id].itertuples()]
+        train_pts = _safe_points(train_pairs[train_pairs.low_mag_id == map_id])
+        hold_pts = _safe_points(holdout_pairs[holdout_pairs.low_mag_id == map_id])
 
         bg = sample_background_patches(feat_map, train_pts,
                                        n_samples=cfg["prototypes"]["n_background_prototypes"],

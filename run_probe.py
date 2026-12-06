@@ -21,6 +21,18 @@ from src.evaluate import evaluate_all
 from src.export import detections_to_csv
 
 
+def _safe_points(df):
+    """Return [(x_px, y_px)] skipping missing/NaN coordinates."""
+    if "x_px" not in df.columns or "y_px" not in df.columns:
+        return []
+    pts = []
+    for x, y in zip(df["x_px"], df["y_px"]):
+        if pd.isna(x) or pd.isna(y):
+            continue
+        pts.append((int(x), int(y)))
+    return pts
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="config.yaml")
@@ -46,7 +58,7 @@ def main():
             break
         feat_map, gray = load_or_extract_dense(extractor, group.iloc[0]["low_mag_path"], cache_dir)
         feat_maps.append(feat_map)
-        pos_lists.append([(int(r.x_px), int(r.y_px)) for r in group.itertuples()])
+        pos_lists.append(_safe_points(group))
         map_ids.append(map_id)
 
     X, y = extract_patch_dataset(feat_maps, pos_lists)
@@ -57,9 +69,11 @@ def main():
 
     # evaluate on all maps (including hold-out maps)
     results = {}
+    n_processed = 0
     for map_id, group in pairs.groupby("low_mag_id"):
-        if len(results) >= args.max_maps:
+        if n_processed >= args.max_maps:
             break
+        n_processed += 1
         feat_map, gray = load_or_extract_dense(extractor, group.iloc[0]["low_mag_path"], cache_dir)
         score = probe_score_map(model, feat_map)
         # probe score is 0-1 probability, convert to centered score for thresholding
@@ -67,7 +81,7 @@ def main():
         dets = find_peaks(score_centered, top_k=cfg["detection"]["top_k"],
                           min_distance_px=cfg["detection"]["nms_min_distance_px"],
                           threshold=0.0)
-        hold_pts = [(int(r.x_px), int(r.y_px)) for r in holdout_pairs[holdout_pairs.low_mag_id == map_id].itertuples()]
+        hold_pts = _safe_points(holdout_pairs[holdout_pairs.low_mag_id == map_id])
         detections_to_csv(dets, out_dir / f"probe_detections_{map_id}.csv")
         if hold_pts:
             results[map_id] = (dets, hold_pts)

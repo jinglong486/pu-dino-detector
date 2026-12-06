@@ -65,19 +65,32 @@ def simulate_lowmag_view(high_mag_gray, mag_ratio, crop_size=518):
     return np.asarray(img_up, dtype=np.float32) / 255.0
 
 
-def tile_image(gray, tile_size=518, overlap=0.5):
-    """Yield (y0, x0, tile_gray) tiles covering the image."""
+def tile_image(gray, tile_size=518, overlap=0.5, patch_size=14):
+    """Yield (y0, x0, tile_gray) tiles covering the image.
+
+    Tile origins are multiples of patch_size so DINO patch grids
+    align when stitched. Stride is snapped down to a multiple of
+    patch_size (e.g. 518px tile, 50% overlap -> stride 252, not 259).
+    Images smaller than tile_size are reflect-padded to tile_size
+    and yielded once.
+    """
     h, w = gray.shape
+    if h <= tile_size or w <= tile_size:
+        pad_h = max(0, tile_size - h)
+        pad_w = max(0, tile_size - w)
+        padded = np.pad(gray, ((0, pad_h), (0, pad_w)), mode="reflect")
+        yield 0, 0, padded[:tile_size, :tile_size]
+        return
     stride = int(tile_size * (1 - overlap))
-    stride = max(1, stride)
-    for y0 in range(0, max(1, h - tile_size + 1), stride):
-        for x0 in range(0, max(1, w - tile_size + 1), stride):
-            # handle edges: last tile anchored to edge
-            y0c = min(y0, h - tile_size)
-            x0c = min(x0, w - tile_size)
-            if y0c < 0 or x0c < 0:
-                continue
-            yield y0c, x0c, gray[y0c:y0c+tile_size, x0c:x0c+tile_size]
-    # ensure bottom-right corner covered if image not divisible
-    if h > tile_size and w > tile_size:
-        yield h - tile_size, w - tile_size, gray[h-tile_size:, w-tile_size:]
+    stride = max(patch_size, (stride // patch_size) * patch_size)
+
+    def _origins(length):
+        origins = list(range(0, length - tile_size + 1, stride))
+        last_aligned = ((length - tile_size) // patch_size) * patch_size
+        if last_aligned not in origins:
+            origins.append(last_aligned)
+        return sorted(set(origins))
+
+    for y0 in _origins(h):
+        for x0 in _origins(w):
+            yield y0, x0, gray[y0:y0 + tile_size, x0:x0 + tile_size]

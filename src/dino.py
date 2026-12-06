@@ -18,6 +18,7 @@ from .preprocess import load_tem, to_dino_tensor, tile_image
 class DinoExtractor:
     def __init__(self, model_name="facebook/dinov2-large", device=None):
         from transformers import AutoModel, AutoImageProcessor
+        self.model_name = model_name
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         print(f"[dino] loading {model_name} on {self.device}")
         # AutoImageProcessor is not needed if we do our own norm in preprocess,
@@ -57,15 +58,17 @@ class DinoExtractor:
         """
         h, w = gray_full.shape
         # number of patches per dimension
-        ph = h // 14
-        pw = w // 14
+        ph = h // self.patch_size
+        pw = w // self.patch_size
         feat_map = np.zeros((ph, pw, self.embed_dim), dtype=np.float32)
         count_map = np.zeros((ph, pw), dtype=np.float32)
 
-        for y0, x0, tile in tile_image(gray_full, tile_size=tile_size, overlap=overlap):
+        for y0, x0, tile in tile_image(gray_full, tile_size=tile_size, overlap=overlap,
+                                      patch_size=self.patch_size):
             feats = self.extract_dense(tile)  # 37x37
             # tile covers y0:y0+518, x0:x0+518 -> patch coords
-            py0, px0 = y0 // 14, x0 // 14
+            # y0, x0 are multiples of patch_size (see tile_image), so this aligns.
+            py0, px0 = y0 // self.patch_size, x0 // self.patch_size
             py1, px1 = py0 + feats.shape[0], px0 + feats.shape[1]
             # clip to bounds (edge tiles)
             py1 = min(py1, ph); px1 = min(px1, pw)
@@ -94,15 +97,18 @@ def cache_path(cache_dir, key_str):
     return Path(cache_dir) / f"{h}.npy"
 
 
-def load_or_extract_dense(extractor, image_path, cache_dir=None):
+def load_or_extract_dense(extractor, image_path, cache_dir=None,
+                          tile_size=518, overlap=0.5):
     """Cached dense extraction for a low-mag map."""
     gray = load_tem(image_path)
     if cache_dir is None:
-        return extractor.extract_dense_tiled(gray), gray
+        return extractor.extract_dense_tiled(gray, tile_size=tile_size, overlap=overlap), gray
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
-    cp = cache_path(cache_dir, f"dense:{image_path}:{os.path.getmtime(image_path)}")
+    key = (f"dense:{extractor.model_name}:{image_path}:"
+           f"{os.path.getmtime(image_path)}:tile{tile_size}:overlap{overlap}")
+    cp = cache_path(cache_dir, key)
     if cp.exists():
         return np.load(cp), gray
-    feats = extractor.extract_dense_tiled(gray)
+    feats = extractor.extract_dense_tiled(gray, tile_size=tile_size, overlap=overlap)
     np.save(cp, feats)
     return feats, gray

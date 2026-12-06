@@ -42,16 +42,18 @@ def extract_patch_dataset(feat_maps, positives_list, n_neg_per_pos=5,
                     qy, qx = py + dy, px + dx
                     if 0 <= qy < ph and 0 <= qx < pw:
                         Xs.append(feat_map[qy, qx]); ys.append(1)
-        # negatives: random far patches
+        # negatives: random far patches, counted per-map (not cumulative)
         pos_patch = [(y // patch_size, x // patch_size) for x, y in positives]
         n_neg = len(positives) * n_neg_per_pos * 9
+        neg_this_map = 0
         tries = 0
-        while len([v for v in ys if v == 0]) < n_neg and tries < n_neg * 10:
+        while neg_this_map < n_neg and tries < n_neg * 10:
             tries += 1
             py = rng.integers(0, ph); px = rng.integers(0, pw)
             if any(abs(py - qy) <= 2 and abs(px - qx) <= 2 for qy, qx in pos_patch):
                 continue
             Xs.append(feat_map[py, px]); ys.append(0)
+            neg_this_map += 1
     return np.stack(Xs).astype(np.float32), np.array(ys, dtype=np.int64)
 
 

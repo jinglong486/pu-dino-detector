@@ -10,6 +10,27 @@ import numpy as np
 Box = List[float]
 
 
+def read_grayscale_u8(path: Path) -> Optional[np.ndarray]:
+    """Read a TEM image as uint8 grayscale, preserving 16-bit range.
+
+    16-bit .tif files are scaled with 0.5–99.5 percentile clipping,
+    the same as the harmonizer. IMREAD_GRAYSCALE would truncate
+    16-bit to 8-bit.
+    """
+    img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    if img is None:
+        return None
+    if img.ndim == 3:
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    if img.dtype == np.uint16:
+        lo, hi = np.percentile(img, (0.5, 99.5))
+        img = np.clip((img.astype(np.float32) - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+        return (img * 255.0).astype(np.uint8)
+    if img.dtype != np.uint8:
+        img = np.clip(img.astype(np.float32), 0, 255).astype(np.uint8)
+    return img
+
+
 def load_yolo_boxes(label_path: Path, img_w: int, img_h: int) -> List[Box]:
     """Loads YOLO normalized labels (cls cx cy w h) as pixel [x1, y1, x2, y2, cls]."""
     if not label_path.exists():
@@ -251,14 +272,14 @@ def main():
 
     dataset: List[Tuple[np.ndarray, List[Box]]] = []
     for p in img_paths:
-        img = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+        img = read_grayscale_u8(p)
         if img is None:
             continue
         boxes = load_yolo_boxes(p.with_suffix(".txt"), img.shape[1], img.shape[0])
         dataset.append((img, boxes))
 
-    top_tex = cv2.imread(str(args.top_tex), cv2.IMREAD_GRAYSCALE) if args.top_tex else None
-    bot_tex = cv2.imread(str(args.bot_tex), cv2.IMREAD_GRAYSCALE) if args.bot_tex else None
+    top_tex = read_grayscale_u8(args.top_tex) if args.top_tex else None
+    bot_tex = read_grayscale_u8(args.bot_tex) if args.bot_tex else None
 
     args.output.mkdir(parents=True, exist_ok=True)
     for i in range(args.count):
