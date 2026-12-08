@@ -11,7 +11,7 @@ If low-mag maps are synthesized from high-mag images with known paste locations 
 
 ## Public data
 
-**Cross-section bench (target domain).** The production target is semiconductor TEM cross-sections, for which no public dataset exists. `bench/` renders procedural tilted-cut lamellae (FinFET, GAA, planar) at ~13kx and ~88kx, with exact labels for where fins/sheets are cleanly imageable. See `bench/README.md`. The bio EM data below tests the general machinery only.
+**Cross-section bench (target domain).** The production target is semiconductor TEM cross-sections, for which no public dataset exists. `bench/` renders procedural tilted-cut lamellae (FinFET, GAA, planar) at ~13kx and ~88kx, with diffraction contrast (bend contours, thickness fringes, grain contrast) and exact labels for where fins/sheets are cleanly imageable. `python bench/xsection_bench.py --out bench_out` renders all 216 scenario combinations. See `bench/README.md`. The bio EM data below tests the general machinery only.
 
 
 - **Primary — MitoEM** (Wei et al., MICCAI 2020): annotated mitochondria instance segmentation, human + rat cortex, 500 publicly labelled 4096×4096 slices per subset, CC BY 4.0. A subset of annotated mitochondria are the reliable positives; the rest are unlabeled; recall@K is measured against held-out labels. https://huggingface.co/datasets/MedOtter/MitoEM
