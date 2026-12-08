@@ -11,6 +11,9 @@ If low-mag maps are synthesized from high-mag images with known paste locations 
 
 ## Public data
 
+**Cross-section bench (target domain).** The production target is semiconductor TEM cross-sections, for which no public dataset exists. `bench/` renders procedural tilted-cut lamellae (FinFET, GAA, planar) at ~13kx and ~88kx, with exact labels for where fins/sheets are cleanly imageable. See `bench/README.md`. The bio EM data below tests the general machinery only.
+
+
 - **Primary — MitoEM** (Wei et al., MICCAI 2020): annotated mitochondria instance segmentation, human + rat cortex, 500 publicly labelled 4096×4096 slices per subset, CC BY 4.0. A subset of annotated mitochondria are the reliable positives; the rest are unlabeled; recall@K is measured against held-out labels. https://huggingface.co/datasets/MedOtter/MitoEM
 - **Second — TEM virus dataset** (Matuszewski & Sintorn 2021): true TEM images of 9 virus types. https://zenodo.org/records/7025602
 - **Unlabeled pools — Warwick TEM** (17,266 experimental TEM images, CC BY, https://github.com/Jeffrey-Ede/datasets) and **CEM500K** (500k cellular EM images, CC0, EMPIAR-10592).
@@ -63,6 +66,9 @@ src/
   evaluate.py          # recall@K on held-out high-mag spots (no labels needed)
   export.py            # detections -> CSV (x_px, y_px, score, cluster)
   finetune_dino.py     # LoRA DINO fine-tune stub for 10k+ unlabeled
+bench/
+  xsection_bench.py    # procedural tilted-cut cross-sections with exact good-interval labels
+  README.md
 synthesis/
   tem_low_mag_synthesis_pipeline.py  # generate low-mag maps from high-mag
   tem_unet_harmonizer.py             # self-supervised harmonizer (optional)
